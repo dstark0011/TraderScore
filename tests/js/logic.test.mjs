@@ -30,20 +30,11 @@ test("data is read from raw.githubusercontent.com first, then Pages; local is re
     "https://raw.githubusercontent.com/dstark0011/TraderScore/main/docs/data/x.json");
 });
 
-test("issue URL is encoded", () => {
-  const url = L.issueUrl("dstark0011", "TraderScore", "track", "NXT.L");
-  assert.ok(url.startsWith("https://github.com/dstark0011/TraderScore/issues/new?title=track%20NXT.L&body="));
-  const parsed = new URL(url);
-  assert.equal(parsed.searchParams.get("title"), "track NXT.L");
-  assert.equal(parsed.searchParams.get("body"),
-    "Submit this issue to open a simulated \u00a3500 position. No real money is involved.");
-  assert.ok(url.includes("%C2%A3500"));
-  const odd = new URL(L.issueUrl("o", "r", "untrack", "A&B=C #1"));
-  assert.equal(odd.searchParams.get("title"), "untrack A&B=C #1");
-  assert.equal(odd.searchParams.get("body").includes("close the simulated position"), true);
-  assert.equal(new URL(L.issueUrl("o", "r", "anything", "X")).searchParams.get("title"), "track X");
+test("links out are plain addresses", () => {
   assert.equal(L.actionsUrl("o", "r"), "https://github.com/o/r/actions");
+  assert.equal(L.actionsUrl("o/x", "r?y"), "https://github.com/o%2Fx/r%3Fy/actions");
   assert.equal(L.yahooUrl("BRK-B"), "https://finance.yahoo.com/quote/BRK-B");
+  assert.equal(L.issueUrl, undefined);            // Track no longer opens a GitHub issue
 });
 
 test("pillar points sum to the score", () => {
@@ -183,32 +174,6 @@ test("page states", () => {
   assert.deepEqual(L.stateNotices({ run_date: "2026-12-27" }, { ok: true }, NOW), []);
 });
 
-test("pending requests expire after 30 minutes", () => {
-  const list = L.addPending([], "NXT.L", "track", NOW);
-  assert.equal(L.isPending(list, "NXT.L", "track", NOW + 60_000, []), true);
-  assert.equal(L.isPending(list, "NXT.L", "track", NOW + 29 * 60_000, new Set()), true);
-  assert.equal(L.isPending(list, "NXT.L", "track", NOW + 30 * 60_000, []), false);
-  assert.equal(L.isPending(list, "NXT.L", "untrack", NOW + 60_000, ["NXT.L"]), false);
-  assert.equal(L.isPending(list, "AAPL", "track", NOW + 60_000, []), false);
-});
-
-test("pending ends as soon as the portfolio reflects it", () => {
-  const tracked = L.addPending([], "NXT.L", "track", NOW);
-  assert.equal(L.isPending(tracked, "NXT.L", "track", NOW + 1000, ["NXT.L"]), false);
-  const untracked = L.addPending(tracked, "NXT.L", "untrack", NOW);
-  assert.equal(untracked.length, 1);
-  assert.equal(L.isPending(untracked, "NXT.L", "untrack", NOW + 1000, ["NXT.L"]), true);
-  assert.equal(L.isPending(untracked, "NXT.L", "untrack", NOW + 1000, []), false);
-});
-
-test("pending storage is cleaned of junk", () => {
-  const junk = [null, 5, { ticker: 1 }, { ticker: "A", action: "x", at: NOW },
-    { ticker: "B", action: "track", at: "soon" }, { ticker: "C", action: "track", at: NOW + 99999 },
-    { ticker: "D", action: "track", at: NOW - 1000 }];
-  assert.deepEqual(L.cleanPending(junk, NOW), [{ ticker: "D", action: "track", at: NOW - 1000 }]);
-  assert.deepEqual(L.cleanPending("nonsense", NOW), []);
-});
-
 test("all-companies rows and search", () => {
   const scores = { schema: 1, run_date: "2026-12-31",
     columns: ["rank", "ticker", "name", "region", "sector", "score", "quality", "value", "momentum"],
@@ -241,7 +206,7 @@ test("chart with one point draws a dot and a note", () => {
   assert.equal(m.kind, "single");
   assert.equal(m.points.length, 1);
   assert.equal(m.valuePath, "");
-  assert.equal(m.note, "The chart starts building tomorrow");
+  assert.equal(m.note, "One day recorded so far. The line grows on the days you open the app.");
   assert.equal(m.points[0].x, 50 + (390 - 50 - 92) / 2);
   assert.equal(m.endLabels.length, 2);
   assert.ok(m.points[0].y > m.pad.top && m.points[0].y < m.height - m.pad.bottom);
@@ -273,7 +238,8 @@ test("chart with many points", () => {
   assert.ok(Math.abs(m.endLabels[0].y - m.endLabels[1].y) >= 14);
   assert.ok(m.points[29].y < m.points[0].y);          // higher value is drawn higher up
   assert.ok(m.lo < 1000 && m.hi > 1500);              // covers both lines, with padding
-  assert.ok(m.summary.startsWith("Line chart of total paper value from 1 Dec 2026 to 30 Dec 2026."));
+  assert.ok(m.summary.startsWith("Line chart of total paper value on the "));
+  assert.ok(m.summary.includes(" days recorded from 1 Dec 2026 to 30 Dec 2026. It went from"));
   assert.equal(L.nearestPoint(m.points, 0), 0);
   assert.equal(L.nearestPoint(m.points, 999), 29);
   assert.equal(L.nearestPoint(m.points, m.points[7].x + 1), 7);
@@ -390,13 +356,4 @@ test("a published run that names a missing rate or index shows that message", ()
   const stale = L.stateNotices(latest, { ...status, last_published: "2026-12-30" }, NOW);
   assert.ok(stale.every((n) => n.text !== message));
   assert.equal(stale.length, 1);
-});
-
-test("portfolio notice when tracking requests could not be read", () => {
-  assert.deepEqual(L.portfolioNotices(null), []);
-  assert.deepEqual(L.portfolioNotices({ open: [] }), []);
-  assert.deepEqual(L.portfolioNotices({ issues_status: { ok: true, message: null } }), []);
-  const shown = L.portfolioNotices({ issues_status: { ok: false, message: "x" } });
-  assert.equal(shown.length, 1);
-  assert.ok(shown[0].text.includes("could not be read"));
 });

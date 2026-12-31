@@ -7,7 +7,7 @@ import random
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from .markets import PriceFrame, Quote
+from .markets import PriceFrame
 
 log = logging.getLogger(__name__)
 
@@ -177,20 +177,3 @@ class YahooClient:
             info = info if isinstance(info, dict) else {}
             self._note(info.get("quoteType") is not None or info.get("marketCap") is not None)
             return info
-
-    # ---- one quote, for the paper portfolio ---------------------------------------------
-    def fetch_quote(self, ticker: str, start: date) -> Quote | None:
-        """Raw daily closes, splits and the currency Yahoo states. None if unavailable."""
-        try:
-            handle = self.yf.Ticker(ticker)
-            frame = handle.history(start=start.isoformat(), interval="1d", auto_adjust=False,
-                                   actions=True)
-            meta = handle.history_metadata or {}
-        except Exception as exc:                           # noqa: BLE001 - reported as no price
-            log.warning("%s: quote failed: %s", ticker, exc)
-            return None
-        bars = _series(frame, "Close")
-        currency = meta.get("currency") if isinstance(meta, dict) else None
-        if not bars or not isinstance(currency, str) or not currency:
-            return None
-        return Quote(currency=currency, bars=bars, splits=_splits(frame))

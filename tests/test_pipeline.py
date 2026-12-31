@@ -5,11 +5,10 @@ from datetime import date, timedelta
 import pytest
 
 from traderscore import MODEL_VERSION, config, pipeline, store
-from traderscore.markets import PriceFrame, Quote
+from traderscore.markets import PriceFrame
 
-from helpers import NOW, FakeGitHub, FakeYahoo, flat, issue, usd_quote, utc
+from helpers import NOW, FakeYahoo, flat, utc
 
-OWNER = "dstark0011"
 N = 500
 TICKERS = [f"T{i:03d}" for i in range(N)]
 SECTORS = ["Industrials", "Technology", "Healthcare"]
@@ -123,38 +122,6 @@ def check_status(obj):
         assert set(item) == {"source", "date", "count"}
         assert item["source"] in ("live", "cached", "missing")
     assert all(isinstance(v, int) for v in obj["unscored"].values())
-
-
-def check_portfolio(obj):
-    assert obj["schema"] == 1 and obj["stake_gbp"] == 500.0 and STAMP_RE.fullmatch(obj["updated_at"])
-    assert set(obj["summary"]) == {"open_count", "closed_count", "contributed", "open_value",
-                                   "closed_proceeds", "total_value", "pnl", "pnl_pct",
-                                   "realised", "unrealised"}
-    for pos in obj["open"]:
-        assert set(pos) == {"id", "ticker", "name", "currency", "opened_at", "open_issue",
-                            "entry_price", "entry_price_date", "entry_fx", "units", "cost_gbp",
-                            "price", "price_date", "fx", "value_gbp", "pnl_gbp", "pnl_pct",
-                            "price_effect_gbp", "fx_effect_gbp", "price_state", "stale_runs",
-                            "suspect_runs", "splits_through", "splits", "in_universe", "rank",
-                            "score"}
-        assert pos["price_state"] in ("ok", "stale", "suspect")
-    for pos in obj["closed"]:
-        assert set(pos) == {"id", "ticker", "name", "currency", "opened_at", "open_issue",
-                            "entry_price", "entry_price_date", "entry_fx", "units", "cost_gbp",
-                            "closed_at", "close_issue", "exit_price", "exit_price_date",
-                            "exit_fx", "proceeds_gbp", "pnl_gbp", "pnl_pct", "price_effect_gbp",
-                            "fx_effect_gbp", "splits"}
-    assert all(isinstance(n, int) for n in obj["handled_issues"])
-    assert set(obj["rejected_issues"]) <= {str(n) for n in obj["handled_issues"]}
-    assert set(obj["issues_status"]) == {"ok", "message", "unanswered"}
-    # Every displayed total is the exact sum of the displayed parts.
-    s = obj["summary"]
-    assert round(sum(p["value_gbp"] for p in obj["open"]), 2) == s["open_value"]
-    assert round(sum(p["proceeds_gbp"] for p in obj["closed"]), 2) == s["closed_proceeds"]
-    assert round(s["open_value"] + s["closed_proceeds"], 2) == s["total_value"]
-    assert round(s["realised"] + s["unrealised"], 2) == s["pnl"]
-    for pos in obj["open"] + obj["closed"]:
-        assert round(pos["price_effect_gbp"] + pos["fx_effect_gbp"], 2) == pos["pnl_gbp"]
 
 
 @pytest.fixture(scope="module")
@@ -336,225 +303,105 @@ def test_max_refresh_input(text, expected):
     assert pipeline.parse_max_refresh(text) == expected
 
 
-# -------------------------------------------------------------------------------- portfolio
+# ------------------------------------------------------------------- the prices file
 
-TRACK_NOW = utc(2026, 12, 31, 14, 2)
-
-
-def quotes(**prices):
-    return {t: usd_quote(p, date(2026, 12, 30)) for t, p in prices.items()}
-
-
-def sweep(repo, issues, client=None, now=TRACK_NOW, only_sweep=True, owner=OWNER):
-    client = client or yahoo(quotes=quotes(T001=200.0, T002=50.0, T003=10.0))
-    github = FakeGitHub(issues)
-    results = pipeline.run_portfolio(repo, client, github, now, owner, only_sweep=only_sweep)
-    return results, client, github
+def quote_rows(root):
+    obj = read(docs(root) / "quotes.json")
+    assert obj["columns"] == ["ticker", "name", "currency", "close", "date", "flag"]
+    return obj, {r[0]: dict(zip(obj["columns"], r)) for r in obj["rows"]}
 
 
-def saved(repo):
-    return read(docs(repo) / "portfolio.json")
+def test_prices_file_lists_every_priced_company_not_only_the_scored(scored):
+    root, _client, status = scored
+    obj, rows = quote_rows(root)
+    assert set(obj) == {"schema", "run_date", "generated_at", "fx", "minor_units", "columns",
+                        "rows", "splits_from", "splits"}
+    assert obj["schema"] == 1 and obj["run_date"] == "2026-12-31"
+    assert STAMP_RE.fullmatch(obj["generated_at"]) and DATE_RE.fullmatch(obj["splits_from"])
+    assert obj["fx"] == {"USD": [pytest.approx(0.8), "2026-12-30"]}
+    # 500 companies, 20 left out by their Wikipedia sector before any Yahoo call: 480 priced.
+    assert len(rows) == 480 > status["universe"]["scored"]
+    scores = {r[1] for r in read(docs(root) / "scores.json")["rows"]}
+    assert scores < set(rows)                                       # every scored company
+    assert "T003" in rows and "T003" not in scores                  # no free cash flow: unscored
+    assert "T010" in rows and "T010" not in scores                  # a Yahoo financial
+    assert "T000" not in rows and "T025" not in rows                # never fetched: no currency
+    for row in rows.values():
+        assert row["currency"] == "USD" and row["date"] == "2026-12-30" and row["flag"] == ""
+        assert row["close"] > 0 and row["name"].startswith("Company T")
+    top = read(docs(root) / "latest.json")["top"][0]
+    assert rows[top["ticker"]]["close"] == pytest.approx(top["price"])
+    assert rows[top["ticker"]]["date"] == top["price_date"]
 
 
-def test_track_opens_a_position(repo):
-    results, _, _ = sweep(repo, [issue(12, "track T001")])
-    assert len(results) == 1 and results[0]["number"] == 12
-    assert results[0]["close"] == "completed" and "`T001`" in results[0]["comment"]
-    pf = saved(repo)
-    check_portfolio(pf)
-    pos = pf["open"][0]
-    assert pos["id"] == "T001-12" and pos["name"] == "Company T001 Inc."
-    assert pos["units"] == 3.125 and pos["entry_fx"] == pytest.approx(0.8)
-    assert pos["in_universe"] is True
-    assert pf["handled_issues"] == [12] and pf["summary"]["contributed"] == 500.0
-    history = read(docs(repo) / "portfolio_history.json")
-    assert history["rows"] == [["2026-12-31", 500.0, 500.0, 1]]
+def test_prices_file_is_overwritten_not_added_to(repo):
+    before, old_rows = quote_rows(repo)
+    gone = {"T003", "T004", "T007"}
+    frames = {t: frame_for(i, end=date(2026, 12, 31)) for i, t in enumerate(TICKERS)
+              if t not in gone}
+    frames["T001"].splits.append((date(2026, 9, 7), 2.0))
+    frames["T002"].close[-1] = (date(2026, 12, 31), frames["T002"].close[-2][1] * 3.5)
+    client = yahoo(frames=frames)
+    status = pipeline.run_score(repo, fetch_page, client, utc(2027, 1, 1, 5, 40))
+    assert status["ok"] is True
+    obj, rows = quote_rows(repo)
+    assert obj["run_date"] == "2027-01-01" and obj["generated_at"] != before["generated_at"]
+    assert set(rows) == set(old_rows) - gone                 # nothing kept from the old file
+    assert all(row["date"] == "2026-12-31" for row in rows.values())
+    assert rows["T002"]["flag"] == "suspect" and rows["T001"]["flag"] == ""
+    assert obj["splits"] == {"T001": [["2026-09-07", 2.0]]}
+    assert obj["splits_from"] == (date(2027, 1, 1)
+                                  - timedelta(days=config.PRICE_LOOKBACK_DAYS)).isoformat()
+    assert sorted(p.name for p in docs(repo).iterdir()) == [
+        "history", "latest.json", "quotes.json", "scores.json", "status.json"]
 
 
-def test_rank_and_score_come_from_the_latest_scores(repo):
-    top = read(docs(repo) / "latest.json")["top"][0]
-    client = yahoo(quotes={top["ticker"]: usd_quote(100.0, date(2026, 12, 30))})
-    sweep(repo, [issue(1, f"track {top['ticker']}")], client=client)
-    pos = saved(repo)["open"][0]
-    assert pos["rank"] == 1 and pos["score"] == top["score"]
+def test_companies_yahoo_calls_financial_are_still_priced_but_never_counted(repo):
+    client = yahoo()
+    status = pipeline.run_score(repo, fetch_page, client, NOW + timedelta(days=1))
+    asked, start = client.price_calls[0]
+    assert len(client.price_calls) == 1
+    assert start == date(2027, 1, 1) - timedelta(days=config.PRICE_LOOKBACK_DAYS)
+    assert "T010" in asked and "T000" not in asked and len(asked) == 480
+    assert status["universe"]["with_prices"] == 440          # coverage figures are unchanged
+    assert "T010" in quote_rows(repo)[1]
 
 
-def test_financial_company_in_the_universe_can_be_tracked(repo):
-    client = yahoo(quotes={"T000": usd_quote(100.0, date(2026, 12, 30))})
-    results, _, _ = sweep(repo, [issue(1, "track T000")], client=client)
-    assert results[0]["outcome"] == "opened"
-    pos = saved(repo)["open"][0]
-    assert pos["rank"] is None and pos["score"] is None and pos["name"] == "Company T000 Inc."
+def test_low_price_coverage_leaves_the_prices_file_untouched(repo):
+    before = (docs(repo) / "quotes.json").read_bytes()
+    some = {t: frame_for(i) for i, t in enumerate(TICKERS) if i % 5 < 3}
+    status = pipeline.run_score(repo, fetch_page, yahoo(frames=some), NOW + timedelta(days=1))
+    assert status["ok"] is False
+    assert (docs(repo) / "quotes.json").read_bytes() == before
 
 
-def test_push_then_failed_reply_does_not_open_twice(repo):
-    issues = [issue(12, "track T001")]
-    first, client, github = sweep(repo, issues)
-    github.fail_replies = True
-    assert pipeline.run_reply(github, first) == 1          # reply fails; issue stays open
-    before = saved(repo)
-
-    second, client2, github2 = sweep(repo, issues, now=TRACK_NOW + timedelta(minutes=5))
-    assert [r["outcome"] for r in second] == ["opened"]
-    assert second[0]["comment"] == first[0]["comment"] and second[0]["close"] == "completed"
-    after = saved(repo)
-    for key in ("open", "closed", "summary", "handled_issues"):
-        assert after[key] == before[key]              # the action is never repeated
-    assert after["issues_status"]["ok"] is True and after["issues_status"]["unanswered"] == [12]
-    assert "sent again" in after["issues_status"]["message"]
-    assert client2.quote_calls == []
-    assert pipeline.run_reply(github2, second) == 0
-    assert github2.comments == [(12, first[0]["comment"])]
-    assert github2.closed == [(12, "completed")]
-    assert len(saved(repo)["open"]) == 1
+def test_prices_are_published_even_when_too_few_companies_are_scored(tmp_path):
+    status = pipeline.run_score(tmp_path, fetch_page, yahoo(), NOW, max_refresh=20)
+    assert status["ok"] is False and not (docs(tmp_path) / "latest.json").exists()
+    _obj, rows = quote_rows(tmp_path)
+    assert len(rows) == 20                                   # those whose currency is known
 
 
-def test_failed_reply_after_untrack_is_resent(repo):
-    sweep(repo, [issue(1, "track T001")])
-    issues = [issue(2, "untrack T001")]
-    first, _, _ = sweep(repo, issues)
-    second, _, _ = sweep(repo, issues)
-    assert [r["outcome"] for r in second] == ["closed"]
-    assert second[0]["comment"] == first[0]["comment"]
-    pf = saved(repo)
-    assert pf["open"] == [] and len(pf["closed"]) == 1
+def test_nothing_about_a_portfolio_is_written(scored):
+    names = sorted(p.relative_to(scored[0]).as_posix() for p in scored[0].rglob("*.json"))
+    assert names == ["data/fundamentals.json", "data/fx.json", "data/universe.json",
+                     "docs/data/history/2026-12-31.json", "docs/data/latest.json",
+                     "docs/data/quotes.json", "docs/data/scores.json", "docs/data/status.json"]
+    for name in names:
+        text = (scored[0] / name).read_text(encoding="utf-8")
+        assert "portfolio" not in text and "units" not in text.replace("minor_units", "")
 
 
-def test_duplicate_unknown_and_not_open(repo):
-    sweep(repo, [issue(1, "track T001")])
-    results, _, _ = sweep(repo, [issue(2, "track T001"), issue(3, "track ZZZZ"),
-                                 issue(4, "untrack T002")])
-    assert [(r["number"], r["outcome"], r["close"]) for r in results] == [
-        (2, "duplicate", "not_planned"), (3, "unknown_ticker", "not_planned"),
-        (4, "not_open", "not_planned")]
-    pf = saved(repo)
-    check_portfolio(pf)
-    # Every decision is recorded, not only the ones that changed a position (defect 6).
-    assert len(pf["open"]) == 1 and pf["handled_issues"] == [1, 2, 3, 4]
-    assert pf["rejected_issues"] == {"2": {"outcome": "duplicate", "ticker": "T001"},
-                                     "3": {"outcome": "unknown_ticker", "ticker": "ZZZZ"},
-                                     "4": {"outcome": "not_open", "ticker": "T002"}}
-
-
-def test_non_owner_and_pull_requests_are_ignored(repo):
-    results, client, _ = sweep(repo, [issue(1, "track T001", login="mallory"),
-                                      issue(2, "track T002", pull_request=True),
-                                      issue(3, "track T003", login="")])
-    assert results == [] and client.quote_calls == []
-    assert not (docs(repo) / "portfolio.json").exists()
-
-
-def test_owner_check_is_case_insensitive(repo):
-    results, _, _ = sweep(repo, [issue(1, "track T001", login="DStark0011")])
-    assert [r["outcome"] for r in results] == ["opened"]
-
-
-def test_owner_issues_that_are_not_commands_are_left_completely_alone(repo):
-    """Decision C: only the exact grammar acts. Nothing else is closed or commented on."""
-    results, client, github = sweep(repo, [
-        issue(1, "Track page is slow"), issue(2, "Bug: chart is wrong"), issue(3, "untrack"),
-        issue(4, "track $(curl evil)"), issue(5, "track T001 please"),
-        issue(6, "Untrack whatever this is"), issue(7, "track T001\tnow"),
-        issue(8, "track T001.XX")])
-    assert results == [] and client.quote_calls == []
-    assert pipeline.run_reply(github, results) == 0
-    assert github.comments == [] and github.closed == []
-    assert not (docs(repo) / "portfolio.json").exists()
-
-
-def test_temporary_price_failure_stays_open(repo):
-    client = yahoo(quotes={})
-    results, _, github = sweep(repo, [issue(1, "track T001"), issue(2, "track T002", comments=1)],
-                               client=client)
-    assert [(r["number"], r["outcome"], r["close"]) for r in results] == [
-        (1, "unavailable", None), (2, "unavailable", None)]
-    assert "stays open" in results[0]["comment"] and results[1]["comment"] is None
-    assert not (docs(repo) / "portfolio.json").exists()
-    pipeline.run_reply(github, results)
-    assert github.closed == [] and [n for n, _ in github.comments] == [1]
-    # The next run has a price, and the same issue opens the position.
-    results, _, _ = sweep(repo, [issue(1, "track T001", comments=1)])
-    assert [r["outcome"] for r in results] == ["opened"]
-
-
-def test_missing_fx_is_a_temporary_failure(repo):
-    client = yahoo(quotes={"T001": Quote("CHF", [(date(2026, 12, 30), 10.0)], [])})
-    results, _, _ = sweep(repo, [issue(1, "track T001")], client=client)
-    assert results[0]["outcome"] == "unavailable" and results[0]["close"] is None
-
-
-def test_several_issues_in_one_sweep(repo):
-    results, _, _ = sweep(repo, [issue(5, "untrack T003"), issue(4, "track T001"),
-                                 issue(1, "track T001"), issue(3, "untrack T001"),
-                                 issue(2, "track T002")])
-    assert [(r["number"], r["outcome"]) for r in results] == [
-        (1, "opened"), (2, "opened"), (3, "closed"), (4, "opened"), (5, "not_open")]
-    pf = saved(repo)
-    check_portfolio(pf)
-    assert [p["id"] for p in pf["open"]] == ["T002-2", "T001-4"]
-    assert [p["id"] for p in pf["closed"]] == ["T001-1"]
-    assert pf["handled_issues"] == [1, 2, 3, 4, 5]
-    assert pf["summary"]["contributed"] == 1500.0 and pf["summary"]["total_value"] == 1500.0
-    assert read(docs(repo) / "portfolio_history.json")["rows"] == [
-        ["2026-12-31", 1500.0, 1500.0, 2]]
-
-
-def test_daily_valuation_updates_positions_and_history(repo):
-    sweep(repo, [issue(1, "track T001"), issue(2, "track T002")])
-    next_day = utc(2027, 1, 1, 6, 30)
-    client = yahoo(quotes={"T001": usd_quote(220.0, date(2026, 12, 31))},
-                   fx={"USD": (1.25, date(2026, 12, 31))})
-    results, _, _ = sweep(repo, [], client=client, now=next_day, only_sweep=False)
-    assert results == []
-    pf = saved(repo)
-    check_portfolio(pf)
-    one, two = pf["open"]
-    assert one["price"] == 220.0 and one["value_gbp"] == 550.0 and one["price_state"] == "ok"
-    assert one["price_effect_gbp"] == 50.0 and one["fx_effect_gbp"] == 0.0
-    assert two["price_state"] == "stale" and two["stale_runs"] == 1 and two["value_gbp"] == 500.0
-    assert pf["summary"]["total_value"] == 1050.0 and pf["summary"]["pnl"] == 50.0
-    assert read(docs(repo) / "portfolio_history.json")["rows"] == [
-        ["2026-12-31", 1000.0, 1000.0, 2], ["2027-01-01", 1050.0, 1000.0, 2]]
-
-
-def test_only_sweep_does_not_revalue_existing_positions(repo):
-    sweep(repo, [issue(1, "track T001")])
-    client = yahoo(quotes=quotes(T001=400.0, T002=50.0))
-    sweep(repo, [issue(2, "track T002")], client=client, now=utc(2027, 1, 1, 15))
-    pf = saved(repo)
-    assert pf["open"][0]["price"] == 200.0 and pf["open"][0]["value_gbp"] == 500.0
-    assert client.quote_calls == ["T002"]
-
-
-def test_nothing_to_do_writes_nothing(repo):
-    results, _, _ = sweep(repo, [])
-    assert results == []
-    results, _, _ = sweep(repo, [], only_sweep=False)
-    assert results == [] and not (docs(repo) / "portfolio.json").exists()
-    assert pipeline.run_portfolio(repo, yahoo(), None, TRACK_NOW, OWNER) == []
-
-
-def test_corrupt_portfolio_stops_the_run(repo):
-    docs(repo).mkdir(parents=True, exist_ok=True)
-    (docs(repo) / "portfolio.json").write_text("{not json", encoding="utf-8")
-    with pytest.raises(store.CorruptFile):
-        sweep(repo, [issue(1, "track T001")])
-    assert (docs(repo) / "portfolio.json").read_text(encoding="utf-8") == "{not json"
-
-
-def test_reply_sends_comment_then_close(repo):
-    results, _, github = sweep(repo, [issue(1, "track T001"), issue(2, "track ZZZZ")])
-    assert pipeline.run_reply(github, results) == 0
-    assert [n for n, _ in github.comments] == [1, 2]
-    assert github.closed == [(1, "completed"), (2, "not_planned")]
-    assert pipeline.run_reply(github, "garbage") == 0
-    assert pipeline.run_reply(github, [{"nonsense": True}]) == 1
-
-
-def test_command_line_reply_and_results_file(repo, monkeypatch, tmp_path):
+def test_command_line_has_only_the_score_command(monkeypatch):
     from traderscore import __main__ as cli
-    monkeypatch.delenv("GH_TOKEN", raising=False)
-    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    results = tmp_path / "results.json"
-    store.save(results, [{"number": 1, "comment": "x", "close": "completed"}])
-    assert cli.main(["--root", str(repo), "reply", "--in", str(results)]) == 0
+    for removed in ("portfolio", "reply"):
+        with pytest.raises(SystemExit):
+            cli.main([removed])
+    seen = {}
+    monkeypatch.setattr(cli, "YahooClient", lambda: "yahoo")
+    monkeypatch.setattr(cli.pipeline, "run_score",
+                        lambda root, fetch, yahoo, now, max_refresh: seen.update(
+                            root=root, yahoo=yahoo, max_refresh=max_refresh))
+    monkeypatch.setenv("MAX_REFRESH", "250")
+    assert cli.main(["--root", "x", "score"]) == 0
+    assert str(seen["root"]) == "x" and seen["yahoo"] == "yahoo" and seen["max_refresh"] == 250

@@ -10,12 +10,9 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 
-class CorruptFile(ValueError):
-    pass
-
-
 def load(path, default):
-    """Missing -> default. Corrupt -> raise for portfolio files, warn and default for caches."""
+    """Missing -> default. Corrupt -> warn and use the default (every file here is a cache or
+    is written again by the next run)."""
     path = Path(path)
     try:
         text = path.read_text(encoding="utf-8")
@@ -23,9 +20,7 @@ def load(path, default):
         return default
     try:
         return json.loads(text)
-    except ValueError as exc:
-        if path.name.startswith("portfolio"):
-            raise CorruptFile(f"{path} is not valid JSON; refusing to reset it") from exc
+    except ValueError:
         log.warning("%s is not valid JSON; using the default", path)
         return default
 

@@ -114,7 +114,3 @@ def merge_universe(scraped: dict, cached: dict | None, now: datetime) -> Univers
     uni.cache = {"schema": 1, "indices": new_indices}
     return uni
 
-
-def from_cache(cached: dict | None, now: datetime) -> Universe:
-    """The universe as last saved, with no scraping (used by the portfolio job)."""
-    return merge_universe({}, cached, now)

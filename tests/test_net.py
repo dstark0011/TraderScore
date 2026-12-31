@@ -5,7 +5,6 @@ import pandas as pd
 import pytest
 
 from traderscore import config, net_wiki
-from traderscore.net_github import GitHubClient
 from traderscore.net_yahoo import (MAX_CONSECUTIVE_FAILURES, RateLimited, RefreshStopped,
                                    YahooClient)
 
@@ -36,7 +35,6 @@ def frame_for(tickers, nan_for=(), split_for=()):
 class FakeTicker:
     def __init__(self, yf, symbol):
         self.yf, self.symbol = yf, symbol
-        self.history_metadata = {"currency": "GBp"}
 
     @property
     def info(self):
@@ -46,14 +44,6 @@ class FakeTicker:
             raise outcome
         return outcome
 
-    def history(self, **kwargs):
-        self.yf.history_calls.append((self.symbol, kwargs))
-        if self.symbol == "BROKEN":
-            raise RuntimeError("no data")
-        single = frame_for([self.symbol], split_for=[self.symbol])[self.symbol]
-        single.index = single.index.tz_localize("Europe/London")
-        return single
-
 
 class FakeYF:
     def __init__(self, unavailable_first=(), never=()):
@@ -62,7 +52,7 @@ class FakeYF:
         self.download_calls = []
         self.unavailable_first = set(unavailable_first)
         self.never = set(never)
-        self.info_calls, self.info_script, self.history_calls = [], [], []
+        self.info_calls, self.info_script = [], []
 
     def download(self, tickers, **kwargs):
         self.download_calls.append((list(tickers), kwargs))
@@ -191,31 +181,16 @@ def test_fx_uses_gbp_pairs_and_the_last_bar_before_today():
     assert early.fetch_fx(["USD"]) == {"USD": (11.0, date(2026, 12, 29))}
 
 
-def test_quote_states_currency_and_splits():
-    yf = FakeYF()
-    c, _ = client(yf)
-    quote = c.fetch_quote("NXT.L", date(2026, 12, 1))
-    assert quote.currency == "GBp"
-    assert quote.bars[-1] == (date(2026, 12, 30), 12.0)
-    assert quote.splits == [(date(2026, 12, 29), 2.0)]
-    symbol, kwargs = yf.history_calls[0]
-    assert symbol == "NXT.L" and kwargs["auto_adjust"] is False and kwargs["actions"] is True
-    assert kwargs["start"] == "2026-12-01"
-    assert c.fetch_quote("BROKEN", date(2026, 12, 1)) is None
-
-
 # --------------------------------------------------------------------------------- wiki
 
 class Response:
-    def __init__(self, status=200, text="<html></html>", payload=None):
-        self.status_code, self.text, self.payload = status, text, payload
+    def __init__(self, status=200, text="<html></html>"):
+        self.status_code, self.text = status, text
 
     def raise_for_status(self):
         if self.status_code >= 400:
             raise RuntimeError(f"HTTP {self.status_code}")
 
-    def json(self):
-        return self.payload
 
 
 class WikiSession:
@@ -251,40 +226,3 @@ def test_wiki_gives_up_after_three_tries():
 def test_every_index_has_a_page():
     for index in config.INDICES:
         assert net_wiki.url_for(index).startswith("https://en.wikipedia.org/wiki/")
-
-
-# ------------------------------------------------------------------------------- github
-
-class GitHubSession:
-    def __init__(self, pages=None):
-        self.calls, self.pages = [], list(pages or [])
-
-    def request(self, method, url, **kwargs):
-        self.calls.append((method, url, kwargs))
-        return Response(payload=self.pages.pop(0) if self.pages else {})
-
-
-def test_github_lists_open_issues_by_creator_oldest_first():
-    session = GitHubSession([[{"number": n} for n in range(100)], [{"number": 100}]])
-    gh = GitHubClient("secret-token", "dstark0011/TraderScore", session=session)
-    assert len(gh.list_open_issues("dstark0011")) == 101
-    method, url, kwargs = session.calls[0]
-    assert (method, url) == ("GET", "https://api.github.com/repos/dstark0011/TraderScore/issues")
-    assert kwargs["params"] == {"state": "open", "creator": "dstark0011", "sort": "created",
-                                "direction": "asc", "per_page": 100, "page": 1}
-    assert session.calls[1][2]["params"]["page"] == 2 and len(session.calls) == 2
-    assert kwargs["headers"]["Authorization"] == "Bearer secret-token"
-    assert kwargs["timeout"] == 20
-
-
-def test_github_comment_and_close():
-    session = GitHubSession()
-    gh = GitHubClient("t", "o/r", session=session)
-    gh.comment(12, "hello")
-    gh.close(12, "completed")
-    gh.close(13, "something odd")
-    assert session.calls[0][:2] == ("POST", "https://api.github.com/repos/o/r/issues/12/comments")
-    assert session.calls[0][2]["json"] == {"body": "hello"}
-    assert session.calls[1][:2] == ("PATCH", "https://api.github.com/repos/o/r/issues/12")
-    assert session.calls[1][2]["json"] == {"state": "closed", "state_reason": "completed"}
-    assert session.calls[2][2]["json"]["state_reason"] == "not_planned"

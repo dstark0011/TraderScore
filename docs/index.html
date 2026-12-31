@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://raw.githubusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#111111">
 <meta name="color-scheme" content="light">
@@ -11,7 +11,7 @@
 <title>TraderScore</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -45,7 +45,7 @@
   </main>
 
   <noscript>
-    <p class="notice notice-warn">TraderScore needs JavaScript to load the table. It shows a model score for large listed companies and a simulated portfolio. It is a personal research tool and not financial advice.</p>
+    <p class="notice notice-warn">TraderScore needs JavaScript to load the table. It shows a model score for large listed companies and a simulated portfolio kept on this device. It is a personal research tool and not financial advice.</p>
   </noscript>
 
   <footer class="disclaimer">

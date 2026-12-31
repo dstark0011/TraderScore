@@ -5,10 +5,10 @@ import logging
 import re
 import statistics
 import time
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import MODEL_VERSION, commands, config, portfolio, store
+from . import MODEL_VERSION, config, quotes, store
 from .fundamentals import (age_days, auto_cap, coverage, has_data, is_yahoo_excluded,
                            normalise_info, refresh_queue, sanitise)
 from .fx import Rates, build_rates
@@ -18,7 +18,7 @@ from .net_yahoo import RateLimited, RefreshStopped
 from .parsers import PARSERS
 from .rolling import movement
 from .scoring import DATA_ERROR, EXCLUDED_REASONS, Candidate, pre_screen, rank_all
-from .universe import from_cache, merge_universe
+from .universe import merge_universe
 
 log = logging.getLogger(__name__)
 
@@ -46,8 +46,6 @@ def parse_max_refresh(text) -> int | None:
         return None
     return int(text)
 
-
-# ------------------------------------------------------------------------------------ score
 
 def _wanted_currencies(cache: dict) -> set[str]:
     wanted = set(config.FX_CURRENCIES)
@@ -77,6 +75,17 @@ def _entry(c: Candidate, move: dict) -> dict:
         "price": ev.price, "currency": rec.get("ccy"), "price_date": ev.price_date,
         "fundamentals_date": rec.get("at"), "flags": list(c.flags), "move": move,
     }
+
+
+def _quote_currency(rec) -> str | None:
+    """The currency Yahoo quotes the shares in (`GBp` is pence), if the cache holds one."""
+    ccy = rec.get("ccy") if has_data(rec) else None
+    return ccy if isinstance(ccy, str) and ccy else None
+
+
+def _name(rec, fallback: str) -> str:
+    name = rec.get("name") if has_data(rec) else None
+    return name if isinstance(name, str) and name else fallback
 
 
 def _clean_cache(raw) -> dict:
@@ -176,11 +185,11 @@ def run_score(root, fetch_page, yahoo, now: datetime, max_refresh: int | None = 
 
     # 2. FX.
     try:
-        quotes = yahoo.fetch_fx(_wanted_currencies(cache))
+        fx_quotes = yahoo.fetch_fx(_wanted_currencies(cache))
     except Exception as exc:                               # noqa: BLE001 - use cached rates
         log.warning("FX fetch failed: %s", exc)
-        quotes = {}
-    rates = build_rates(quotes, cached_fx, now)
+        fx_quotes = {}
+    rates = build_rates(fx_quotes, cached_fx, now)
     status["fx_date"] = rates.date
     if not rates.usable():
         return finish("Exchange rates could not be fetched, so nothing was scored.")
@@ -189,9 +198,15 @@ def run_score(root, fetch_page, yahoo, now: datetime, max_refresh: int | None = 
     # 3. Prices first, so a ranking can still be published from cached fundamentals.
     price_tickers = [t for t, m in uni.members.items()
                      if not m.pre_excluded and not is_yahoo_excluded(cache.get(t))]
+    # Companies that are never scored but whose quote currency is known are priced as well,
+    # for the prices file only: a simulated position in a company that Yahoo later files
+    # under financials can still be valued. They play no part in scoring or coverage.
+    scoreable = set(price_tickers)
+    quote_only = [t for t in uni.members
+                  if t not in scoreable and _quote_currency(cache.get(t))]
+    price_start = now.date() - timedelta(days=config.PRICE_LOOKBACK_DAYS)
     try:
-        frames = yahoo.fetch_prices(price_tickers,
-                                    now.date() - timedelta(days=config.PRICE_LOOKBACK_DAYS))
+        frames = yahoo.fetch_prices(price_tickers + quote_only, price_start)
     except Exception as exc:                               # noqa: BLE001 - guard handles it
         log.warning("price fetch failed: %s", exc)
         frames = {}
@@ -232,9 +247,7 @@ def run_score(root, fetch_page, yahoo, now: datetime, max_refresh: int | None = 
     for ticker, member in uni.members.items():
         rec = cache.get(ticker)
         rec = rec if has_data(rec) else None
-        name = (rec or {}).get("name")
-        c = Candidate(ticker, name if isinstance(name, str) and name else member.name,
-                      member.region, member.pre_excluded, rec)
+        c = Candidate(ticker, _name(rec, member.name), member.region, member.pre_excluded, rec)
         try:
             if pre_screen(c, now) is None:
                 c.ev = evaluate(rec, frames.get(ticker), rates, ticker, now)
@@ -268,7 +281,13 @@ def run_score(root, fetch_page, yahoo, now: datetime, max_refresh: int | None = 
         status["fundamentals"]["oldest_used"] = min(c.rec["at"] for c in ranked)
         status["fundamentals"]["median_age_days"] = int(statistics.median(ages))
 
-    # 6. Publish guard.
+    # 6. Publish guard. The prices file depends on prices alone, so it is written whenever
+    # price coverage is good enough, even if too few companies could be scored.
+    if price_coverage >= config.MIN_PRICE_COVERAGE:
+        store.save(out / "quotes.json", quotes.build(
+            {t: _name(cache.get(t), m.name) for t, m in uni.members.items()},
+            {t: _quote_currency(cache.get(t)) for t in uni.members},
+            frames, rates, now, price_start))
     if price_coverage < config.MIN_PRICE_COVERAGE:
         return finish(" ".join([f"Prices were found for only {price_coverage:.0%} of companies, "
                                 "so the previous results were kept."] + reasons))
@@ -299,247 +318,3 @@ def run_score(root, fetch_page, yahoo, now: datetime, max_refresh: int | None = 
     status["ok"] = True
     status["last_published"] = run_date
     return finish(" ".join(reasons + ["These results are provisional."]) if reasons else None)
-
-
-# -------------------------------------------------------------------------------- portfolio
-
-def quote_start(pos: dict | None, now: datetime) -> date:
-    """First day of the price window needed for a position (or for a new one when None).
-
-    It reaches back to the day the position's splits were last applied (`splits_through`, or
-    the entry date), however long ago, so a split during a long gap in valuation is seen.
-    """
-    start = now.date() - timedelta(days=config.QUOTE_LOOKBACK_DAYS)
-    for key in ("splits_through", "entry_price_date"):
-        try:
-            start = min(start, date.fromisoformat((pos or {}).get(key)))
-            break
-        except (TypeError, ValueError):
-            continue
-    return start - timedelta(days=config.QUOTE_MARGIN_DAYS)
-
-
-class _Market:
-    """Memoised quotes and FX for one portfolio run."""
-
-    def __init__(self, yahoo, cached_fx: Rates, now: datetime):
-        self.yahoo, self.cached, self.now = yahoo, cached_fx, now
-        self.quotes: dict = {}                 # ticker -> (window start, quote or None)
-        self.rates = Rates()
-        self.asked: set[str] = set()
-
-    def quote(self, ticker: str, start: date | None = None):
-        """A quote whose window begins on or before `start`.
-
-        A held result is reused only if its window is at least as long; a shorter one is
-        fetched again, so a short window can never stand in for a long one.
-        """
-        start = start or quote_start(None, self.now)
-        held = self.quotes.get(ticker)
-        if held is None or start < held[0]:
-            try:
-                quote = self.yahoo.fetch_quote(ticker, start)
-            except Exception as exc:                       # noqa: BLE001 - "unavailable"
-                log.warning("%s: quote failed: %s", ticker, exc)
-                quote = None
-            self.quotes[ticker] = (start, quote)
-        return self.quotes[ticker][1]
-
-    def need(self, currencies) -> Rates:
-        majors = {split_unit(c)[0] for c in currencies if isinstance(c, str)}
-        new = {m for m in majors if m != "GBP" and m not in self.asked and _CCY_RE.fullmatch(m)}
-        if new:
-            self.asked |= new
-            try:
-                quotes = self.yahoo.fetch_fx(new)
-            except Exception as exc:                       # noqa: BLE001 - cached or absent
-                log.warning("FX fetch failed: %s", exc)
-                quotes = {}
-            only = Rates({c: r for c, r in self.cached.rates.items() if c in new},
-                         {c: d for c, d in self.cached.dates.items() if c in new})
-            built = build_rates(quotes, only, self.now)
-            self.rates.rates.update(built.rates)
-            self.rates.dates.update(built.dates)
-        return self.rates
-
-
-def _opened_result(pos: dict) -> dict:
-    return {"outcome": "opened", "ticker": pos["ticker"], "name": pos["name"],
-            "cost_gbp": pos["cost_gbp"], "price": pos["entry_price"],
-            "currency": pos["currency"], "price_date": pos["entry_price_date"],
-            "units": pos["units"]}
-
-
-def _closed_result(closed: dict, used_mark: bool) -> dict:
-    return {"outcome": "closed", "ticker": closed["ticker"], "name": closed["name"],
-            "cost_gbp": closed["cost_gbp"], "price": closed["exit_price"],
-            "currency": closed["currency"], "price_date": closed["exit_price_date"],
-            "proceeds_gbp": closed["proceeds_gbp"], "pnl_gbp": closed["pnl_gbp"],
-            "pnl_pct": closed["pnl_pct"], "used_mark": used_mark}
-
-
-_REJECTED = ("duplicate", "unknown_ticker", "not_open", "price_suspect")
-
-
-def _earlier_result(pf: dict, number: int) -> tuple[dict, str]:
-    """(result, close reason) of an issue that was decided earlier but is still open."""
-    for pos in pf["closed"]:
-        if pos.get("close_issue") == number:
-            return _closed_result(pos, False), "completed"
-    for pos in pf["open"] + pf["closed"]:
-        if pos.get("open_issue") == number:
-            return _opened_result(pos), "completed"
-    stored = _dict(pf.get("rejected_issues")).get(str(number))
-    if isinstance(stored, dict) and stored.get("outcome") in _REJECTED:
-        return {"outcome": stored["outcome"], "ticker": stored.get("ticker")}, "not_planned"
-    return {"outcome": "handled"}, "not_planned"
-
-
-def run_portfolio(root, yahoo, github, now: datetime, owner: str,
-                  only_sweep: bool = False) -> list[dict]:
-    """Sweep tracking issues, value positions, save. Returns the replies still to be sent."""
-    root = Path(root)
-    data, out = root / "data", root / "docs" / "data"
-    pf = store.load(out / "portfolio.json", None)
-    hist = store.load(out / "portfolio_history.json", None)
-    pf = portfolio.empty() if pf is None else pf
-    hist = portfolio.empty_history() if hist is None else hist
-    portfolio.validate(pf, hist)
-
-    uni = from_cache(store.load(data / "universe.json", {}), now)
-    fundamentals = _dict(store.load(data / "fundamentals.json", {}))
-    scores = _dict(store.load(out / "scores.json", {}))
-    standing = {}
-    for row in scores.get("rows") or []:
-        if isinstance(row, list) and len(row) >= 6:
-            standing[row[1]] = (row[0], row[5])
-    market = _Market(yahoo, Rates.from_json(store.load(data / "fx.json", {})), now)
-
-    def name_of(ticker: str) -> str:
-        rec = fundamentals.get(ticker)
-        if has_data(rec) and isinstance(rec.get("name"), str) and rec["name"]:
-            return rec["name"]
-        return uni.members[ticker].name if ticker in uni.members else ticker
-
-    results: list[dict] = []
-    changed = False
-
-    def answer(number: int, result: dict, close: str | None, comment: bool = True):
-        results.append({"number": number, "close": close, "outcome": result["outcome"],
-                        "comment": commands.reply_text(result) if comment else None})
-
-    def decide(number: int, result: dict, close: str):
-        """Record the decision first, whatever it is; the reply can be retried, the action not."""
-        nonlocal changed
-        rejected = result["outcome"] in _REJECTED
-        portfolio.mark_handled(pf, number, {"outcome": result["outcome"],
-                                            "ticker": result.get("ticker")} if rejected else None)
-        changed = True
-        answer(number, result, close)
-
-    # A failure to read the issues is reported, and must not stop the valuation below.
-    issues: list = []
-    listed = False
-    sweep_message = None
-    if github is not None and owner:
-        try:
-            issues = github.list_open_issues(owner)
-            listed = isinstance(issues, list)
-        except Exception as exc:                           # noqa: BLE001 - reported in status
-            log.warning("tracking issues could not be read: %r", exc)
-        if not listed:
-            issues = []
-            sweep_message = ("Track and Stop tracking requests could not be read from GitHub at "
-                             "the last run. They stay open there and will be tried again.")
-    issues = [i for i in issues if isinstance(i, dict) and isinstance(i.get("number"), int)]
-    unanswered: list[int] = []
-    for issue in sorted(issues, key=lambda i: i["number"]):
-        if issue.get("pull_request") is not None:
-            continue
-        login = str(_dict(issue.get("user")).get("login") or "")
-        if login.lower() != owner.lower():
-            continue                                   # strangers get no reply at all
-        number = issue["number"]
-        if number in pf["handled_issues"]:
-            # Decided at an earlier run, but the reply or the close never arrived. Only the
-            # reply is repeated, whatever the title says now: an issue never acts twice.
-            earlier, close = _earlier_result(pf, number)
-            answer(number, earlier, close)
-            unanswered.append(number)
-            continue
-        command = commands.parse_title(issue.get("title"))
-        if command is None:
-            continue              # not exactly "track X" / "untrack X": left completely alone
-        ticker = command.ticker
-        if command.action == "track":
-            if portfolio.find_open(pf, ticker):
-                decide(number, {"outcome": "duplicate", "ticker": ticker}, "not_planned")
-            elif ticker not in uni.members:
-                decide(number, {"outcome": "unknown_ticker", "ticker": ticker}, "not_planned")
-            else:
-                quote = market.quote(ticker)
-                if portfolio.entry_price_suspect(quote, ticker, now):
-                    decide(number, {"outcome": "price_suspect", "ticker": ticker}, "not_planned")
-                    continue
-                rates = market.need([quote.currency]) if quote else market.rates
-                pos = portfolio.open_position(pf, ticker, name_of(ticker), quote, rates, now,
-                                              number)
-                if pos is None:                        # no decision yet: tried again next run
-                    answer(number, {"outcome": "unavailable", "ticker": ticker}, None,
-                           comment=not issue.get("comments"))
-                else:
-                    portfolio.set_standing(pos, True, standing.get(ticker))
-                    decide(number, _opened_result(pos), "completed")
-        else:
-            pos = portfolio.find_open(pf, ticker)
-            if pos is None:
-                decide(number, {"outcome": "not_open", "ticker": ticker}, "not_planned")
-            else:
-                quote = market.quote(ticker, quote_start(pos, now))
-                rates = market.need([pos["currency"]])
-                closed, used_mark = portfolio.close_position(pf, ticker, quote, rates, now,
-                                                             number)
-                decide(number, _closed_result(closed, used_mark), "completed")
-
-    if github is not None and owner:
-        if listed and unanswered:
-            sweep_message = (f"Replies to {len(unanswered)} earlier "
-                             f"{'request' if len(unanswered) == 1 else 'requests'} had not "
-                             "arrived on GitHub and were sent again.")
-        new_status = portfolio.issues_status(listed, sweep_message, unanswered)
-        if pf.get("issues_status") != new_status:
-            pf["issues_status"] = new_status
-            changed = True
-
-    if not only_sweep and (pf["open"] or pf["closed"]):
-        rates = market.need([p["currency"] for p in pf["open"]])
-        for pos in pf["open"]:
-            portfolio.revalue(pos, market.quote(pos["ticker"], quote_start(pos, now)), rates, now)
-            if uni.members:
-                portfolio.set_standing(pos, pos["ticker"] in uni.members,
-                                       standing.get(pos["ticker"]))
-        changed = True
-
-    if changed:
-        portfolio.finish(pf, now)
-        portfolio.upsert_history(hist, pf, now)
-        store.save(out / "portfolio.json", pf, indent=1)
-        if hist["rows"]:
-            store.save(out / "portfolio_history.json", hist)
-    return results
-
-
-def run_reply(github, results: list) -> int:
-    """Comment and close. A failed reply is logged; the next sweep sends it again."""
-    failures = 0
-    for item in results if isinstance(results, list) else []:
-        try:
-            number = int(item["number"])
-            if item.get("comment"):
-                github.comment(number, str(item["comment"]))
-            if item.get("close"):
-                github.close(number, item["close"])
-        except Exception as exc:                           # noqa: BLE001 - keep replying
-            failures += 1
-            log.warning("reply to an issue failed: %s", exc)
-    return failures

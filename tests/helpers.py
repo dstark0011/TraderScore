@@ -5,7 +5,6 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from traderscore.fx import Rates
-from traderscore.markets import PriceFrame, Quote
 from traderscore.metrics import Evaluation
 from traderscore.net_yahoo import RateLimited
 from traderscore.scoring import Candidate
@@ -85,19 +84,19 @@ def make_universe(*tickers, excluded=()) -> Universe:
 class FakeYahoo:
     """Stands in for YahooClient. Everything is in memory."""
 
-    def __init__(self, frames=None, infos=None, fx=None, quotes=None, limit_after=None):
+    def __init__(self, frames=None, infos=None, fx=None, limit_after=None):
         self.frames = frames or {}
         self.infos = infos or {}
         self.fx = fx if fx is not None else {"USD": (1.25, date(2026, 12, 30))}
-        self.quotes = quotes or {}
         self.limit_after = limit_after
         self.info_calls: list[str] = []
-        self.quote_calls: list[str] = []
+        self.price_calls: list[tuple[list[str], date]] = []
 
     def fetch_fx(self, currencies):
         return {c: q for c, q in self.fx.items() if c in set(currencies)}
 
     def fetch_prices(self, tickers, start):
+        self.price_calls.append((list(tickers), start))
         return {t: self.frames[t] for t in tickers if t in self.frames}
 
     def fetch_info(self, ticker):
@@ -105,41 +104,3 @@ class FakeYahoo:
             raise RateLimited(ticker)
         self.info_calls.append(ticker)
         return self.infos.get(ticker, {})
-
-    def fetch_quote(self, ticker, start):
-        self.quote_calls.append(ticker)
-        return self.quotes.get(ticker)
-
-
-class FakeGitHub:
-    def __init__(self, issues=None):
-        self.issues = issues or []
-        self.comments: list[tuple[int, str]] = []
-        self.closed: list[tuple[int, str]] = []
-        self.fail_replies = False
-
-    def list_open_issues(self, creator):
-        return [i for i in self.issues if i["number"] not in {n for n, _ in self.closed}]
-
-    def comment(self, number, text):
-        if self.fail_replies:
-            raise RuntimeError("reply failed")
-        self.comments.append((number, text))
-
-    def close(self, number, reason):
-        if self.fail_replies:
-            raise RuntimeError("reply failed")
-        self.closed.append((number, reason))
-
-
-def issue(number, title, login="dstark0011", comments=0, pull_request=False) -> dict:
-    out = {"number": number, "title": title, "user": {"login": login}, "comments": comments,
-           "body": "IGNORED BODY @someone"}
-    if pull_request:
-        out["pull_request"] = {"url": "x"}
-    return out
-
-
-def usd_quote(price=200.0, day=date(2026, 12, 30), splits=None, extra_bars=()) -> Quote:
-    bars = [(day - timedelta(days=1), price), (day, price)] + list(extra_bars)
-    return Quote("USD", sorted(bars), list(splits or []))

@@ -164,7 +164,6 @@ button { cursor: pointer; }
 }
 .notice-text { flex: 1; min-width: 0; }
 .notice-warn { background: var(--flag); border-bottom-color: var(--black); }
-.notice-hint { background: var(--strip); }
 .notice-empty { display: block; padding: 20px 12px; font-size: 15px; line-height: 21px; }
 .notice-empty .notice-text { display: block; }
 .notice a { font-weight: 600; }
@@ -186,7 +185,8 @@ button { cursor: pointer; }
   text-transform: uppercase;
   text-decoration: none;
 }
-.btn[aria-pressed="true"] { background: var(--black); color: var(--white); }
+.btn[aria-pressed="true"], .btn.solid { background: var(--black); color: var(--white); }
+.notice-done { background: var(--white); border-bottom: 2px solid var(--black); font-weight: 500; }
 .notice-empty .btn { margin-top: 14px; }
 
 /* ---- the table ---- */
@@ -283,6 +283,7 @@ button.co[aria-expanded="true"] .co-name { text-decoration: underline; text-unde
   justify-content: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border: 2px solid var(--black);
   background: var(--white);
   color: var(--black);
@@ -293,6 +294,12 @@ button.co[aria-expanded="true"] .co-name { text-decoration: underline; text-unde
   text-decoration: none;
 }
 .trk.on { background: var(--black); color: var(--white); }
+.trk:disabled, .btn:disabled {
+  border-color: var(--flat);
+  background: var(--strip);
+  color: var(--meta);
+  cursor: not-allowed;
+}
 
 /* ---- expanded row ---- */
 .detail {
@@ -435,6 +442,74 @@ details.fold .fold-body.flush { padding: 0; }
   line-height: 15px;
 }
 .empty { padding: 20px 12px; font-size: 15px; line-height: 21px; }
+
+/* ---- backup ---- */
+.backup { margin-top: 18px; }
+.backup .section-head { margin-top: 0; }
+.backup-body { padding: 10px 12px 4px; font-size: 13px; line-height: 18px; }
+.backup-body h4 {
+  margin: 14px 0 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--black);
+  font-family: var(--cond);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.backup-body p { color: var(--meta); }
+.backup-body .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.backup-body .kv { margin-bottom: 8px; }
+.backup-body .kv dd { white-space: normal; overflow-wrap: anywhere; }
+.backup-body .msg { min-height: 18px; margin-top: 8px; color: var(--black); font-weight: 600; }
+.backup-body .msg:focus { outline: none; }
+.field { margin-top: 10px; }
+.field label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--head);
+  font-family: var(--cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.field input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 10px;
+  border: 2px solid var(--black);
+  background: var(--white);
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ---- a question before something that cannot be undone ---- */
+dialog.ask {
+  width: calc(100% - 24px);
+  max-width: 420px;
+  padding: 16px 14px 14px;
+  border: 3px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  font-size: 14px;
+  line-height: 19px;
+}
+dialog.ask::backdrop { background: rgba(17, 17, 17, 0.6); }
+dialog.ask h2 {
+  font-family: var(--cond);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+dialog.ask p { margin-top: 8px; overflow-wrap: anywhere; }
+dialog.ask .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+dialog.ask .links .btn { flex: 1 1 auto; }
 
 /* ---- all companies ---- */
 .search { padding: 10px 12px; border-bottom: 2px solid var(--black); }

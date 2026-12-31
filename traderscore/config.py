@@ -27,29 +27,24 @@ REFRESH_TIME_BUDGET_S = 4200
 MAX_REFRESH_INPUT = 2000
 SAVE_EVERY = 100
 
-STAKE_GBP = 500.0
 HISTORY_TOP_N = 50
 HISTORY_SNAPSHOTS = 60
 TOP_N = 10
 STREAK_CAP = 61
-HANDLED_ISSUES_KEPT = 500
-REJECTED_RESULTS_KEPT = 50      # replies to refused requests that can be re-sent word for word
 
-PRICE_LOOKBACK_DAYS = 410
+# Daily bars are downloaded this far back. Scoring needs 13 months; the rest is there so that
+# the prices file can list share splits for a little over two years (quotes.py).
+PRICE_LOOKBACK_DAYS = 760
 MAX_PRICE_AGE_DAYS = 10
 CLOSE_GRACE_MINUTES = 45
 MCAP_FACTOR_RANGE = (0.2, 5.0)
 UNIT_RATIO_RANGE = (0.02, 50.0)
 GLITCH_RATIO = 3.0
-SUSPECT_RUNS_TO_ACCEPT = 3
-STALE_RUNS_WARNING = 10
 
 # A currency with no rate makes the whole run provisional when at least this many companies,
 # or this share of the universe, depend on it. Smaller gaps are per-company `no_fx`.
 FX_GAP_MIN_COMPANIES = 20
 FX_GAP_MIN_SHARE = 0.02
-QUOTE_LOOKBACK_DAYS = 30
-QUOTE_MARGIN_DAYS = 5
 
 FX_MAX_JUMP = 0.25
 FX_JUMP_CHECK_DAYS = 30
@@ -139,5 +134,3 @@ RANKED_METRICS = (
     "fcf_yield", "earn_yield", "ebitda_ev",
     "mom_12_1", "mom_6",
 )
-
-GITHUB_API = "https://api.github.com"

@@ -18,19 +18,12 @@ class PriceFrame:
     splits: Series = field(default_factory=list)      # (date, ratio)
 
 
-@dataclass
-class Quote:
-    currency: str | None
-    bars: Series = field(default_factory=list)        # raw closes, may end with a partial bar
-    splits: Series = field(default_factory=list)      # (date, ratio)
-
-
-_MINOR_UNITS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100)}
+MINOR_UNITS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100)}
 
 
 def split_unit(ccy: str) -> tuple[str, int]:
     """Case-sensitive: GBp is pence, GBP is pounds."""
-    return _MINOR_UNITS.get(ccy, (ccy, 1))
+    return MINOR_UNITS.get(ccy, (ccy, 1))
 
 
 def suffix_of(ticker: str) -> str:

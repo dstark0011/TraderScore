@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from traderscore import config
 from traderscore.parsers import Constituent, parse_ftse100, parse_stoxx600
-from traderscore.universe import from_cache, is_pre_excluded, merge_universe
+from traderscore.universe import is_pre_excluded, merge_universe
 
 from helpers import fixture
 
@@ -93,11 +93,11 @@ def test_pre_exclusion_words():
     assert not is_pre_excluded([], "Alpha Investment Trust", "US")
 
 
-def test_from_cache_and_bad_cache_entries():
+def test_saved_lists_alone_and_bad_cache_entries():
     cached = cache_with("sti", sti(30))
     cached["indices"]["sti"]["members"].append({"ticker": "bad ticker", "name": "x"})
     cached["indices"]["hsi"] = "garbage"
-    uni = from_cache(cached, NOW)
+    uni = merge_universe({}, cached, NOW)
     assert len(uni.members) == 30
-    assert from_cache(None, NOW).members == {}
-    assert from_cache({"indices": []}, NOW).members == {}
+    assert merge_universe({}, None, NOW).members == {}
+    assert merge_universe({}, {"indices": []}, NOW).members == {}
