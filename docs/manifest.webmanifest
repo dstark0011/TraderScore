@@ -1,0 +1,13 @@
+{
+  "name": "TraderScore",
+  "short_name": "TraderScore",
+  "description": "A daily model score table for large listed companies. Research tool, not advice.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#111111",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

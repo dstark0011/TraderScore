@@ -1,0 +1,50 @@
+name: Track
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  track:
+    name: Paper tracking
+    # The title is read here as an expression only. It never reaches a shell;
+    # Python reads issues through the API and validates them itself.
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      (startsWith(github.event.issue.title, 'track ') || startsWith(github.event.issue.title, 'untrack '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+    concurrency:
+      group: traderscore-portfolio
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Sweep tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m traderscore portfolio --only-sweep --out results.json
+      - name: Commit portfolio
+        run: >-
+          bash scripts/commit_push.sh "Paper portfolio"
+          docs/data/portfolio.json
+          docs/data/portfolio_history.json
+      - name: Reply to tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m traderscore reply --in results.json

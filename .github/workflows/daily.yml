@@ -1,0 +1,95 @@
+name: Daily scores
+
+on:
+  schedule:
+    - cron: "40 5 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      max_refresh:
+        description: "Maximum companies to refresh (blank = automatic)"
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  score:
+    name: Score companies
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    concurrency:
+      group: traderscore-score
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Score
+        env:
+          MAX_REFRESH: ${{ inputs.max_refresh }}
+        run: python -m traderscore score
+      - name: Commit scores and caches
+        if: ${{ !cancelled() }}
+        run: >-
+          bash scripts/commit_push.sh "Daily scores"
+          data
+          docs/data/latest.json
+          docs/data/scores.json
+          docs/data/status.json
+          docs/data/history
+
+  portfolio:
+    name: Value paper positions
+    needs: score
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+      pages: write
+    concurrency:
+      group: traderscore-portfolio
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Sweep tracking issues and value positions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m traderscore portfolio --out results.json
+      - name: Commit portfolio
+        run: >-
+          bash scripts/commit_push.sh "Paper portfolio"
+          docs/data/portfolio.json
+          docs/data/portfolio_history.json
+      - name: Reply to tracking issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m traderscore reply --in results.json
+      - name: Request a Pages build
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
