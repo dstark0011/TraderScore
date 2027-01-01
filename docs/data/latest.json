@@ -1,0 +1,422 @@
+{
+ "generated_at": "2027-01-01T13:55:04Z",
+ "left": [],
+ "model_version": "1.0",
+ "previous_run": null,
+ "provisional": true,
+ "run_date": "2027-01-01",
+ "schema": 1,
+ "scored": 513,
+ "top": [
+  {
+   "country": "Norway",
+   "currency": "NOK",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Oil & Gas Integrated",
+   "mcap_gbp": 73432360376,
+   "metrics": {
+    "cash_conv": 2.0,
+    "earn_yield": 0.1266,
+    "ebitda_ev": 0.4859,
+    "fcf_yield": 0.3469,
+    "mom_12_1": 0.7068,
+    "mom_6": 0.2843,
+    "net_debt_ebitda": 0.1179,
+    "op_margin": 0.3211,
+    "roa": 0.1709,
+    "roe": 0.2757
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Equinor ASA",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 77.4,
+    "quality": 84.9,
+    "value": 93.5
+   },
+   "price": 395.1000061035156,
+   "price_date": "2026-12-30",
+   "rank": 1,
+   "region": "Europe",
+   "score": 86.0,
+   "sector": "Energy",
+   "ticker": "EQNR.OL"
+  },
+  {
+   "country": "United States",
+   "currency": "USD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Oil & Gas E&P",
+   "mcap_gbp": 11272202687,
+   "metrics": {
+    "cash_conv": 0.9725,
+    "earn_yield": 0.1516,
+    "ebitda_ev": 0.3606,
+    "fcf_yield": 0.1474,
+    "mom_12_1": 0.9668,
+    "mom_6": 0.3251,
+    "net_debt_ebitda": 0.526,
+    "op_margin": 0.4331,
+    "roa": 0.1406,
+    "roe": 0.3332
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "APA Corporation",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 87.1,
+    "quality": 73.7,
+    "value": 88.0
+   },
+   "price": 42.63999938964844,
+   "price_date": "2026-12-31",
+   "rank": 2,
+   "region": "US",
+   "score": 82.0,
+   "sector": "Energy",
+   "ticker": "APA"
+  },
+  {
+   "country": "United Kingdom",
+   "currency": "GBp",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Tobacco",
+   "mcap_gbp": 28422813696,
+   "metrics": {
+    "cash_conv": 1.407,
+    "earn_yield": 0.0667,
+    "ebitda_ev": 0.1141,
+    "fcf_yield": 0.0939,
+    "mom_12_1": 0.1417,
+    "mom_6": 0.3683,
+    "net_debt_ebitda": 2.1511,
+    "op_margin": 0.1915,
+    "roa": 0.0816,
+    "roe": 0.4086
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Imperial Brands PLC",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 70.5,
+    "quality": 82.9,
+    "value": 85.6
+   },
+   "price": 3815.0,
+   "price_date": "2026-12-31",
+   "rank": 3,
+   "region": "UK",
+   "score": 80.7,
+   "sector": "Consumer Defensive",
+   "ticker": "IMB.L"
+  },
+  {
+   "country": "United States",
+   "currency": "USD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Agricultural Inputs",
+   "mcap_gbp": 12672971959,
+   "metrics": {
+    "cash_conv": 0.7286,
+    "earn_yield": 0.1356,
+    "ebitda_ev": 0.2339,
+    "fcf_yield": 0.0988,
+    "mom_12_1": 0.5644,
+    "mom_6": 0.0265,
+    "net_debt_ebitda": 0.2111,
+    "op_margin": 0.3849,
+    "roa": 0.1261,
+    "roe": 0.3085
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "CF Industries Holdings, Inc.",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 76.8,
+    "quality": 67.4,
+    "value": 87.8
+   },
+   "price": 110.02999877929688,
+   "price_date": "2026-12-31",
+   "rank": 4,
+   "region": "US",
+   "score": 76.9,
+   "sector": "Basic Materials",
+   "ticker": "CF"
+  },
+  {
+   "country": "United States",
+   "currency": "USD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Computer Hardware",
+   "mcap_gbp": 75079045147,
+   "metrics": {
+    "cash_conv": 0.5788,
+    "earn_yield": 0.2037,
+    "ebitda_ev": 0.2348,
+    "fcf_yield": 0.1179,
+    "mom_12_1": 2.0274,
+    "mom_6": -0.7053,
+    "net_debt_ebitda": -0.236,
+    "op_margin": 0.7268,
+    "roa": null,
+    "roe": 1.4117
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Sandisk Corporation",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 49.3,
+    "quality": 72.5,
+    "value": 98.1
+   },
+   "price": 83.7699966430664,
+   "price_date": "2026-12-31",
+   "rank": 5,
+   "region": "US",
+   "score": 75.6,
+   "sector": "Technology",
+   "ticker": "SNDK"
+  },
+  {
+   "country": "Denmark",
+   "currency": "DKK",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Luxury Goods",
+   "mcap_gbp": 7798691107,
+   "metrics": {
+    "cash_conv": 1.0224,
+    "earn_yield": 0.0742,
+    "ebitda_ev": 0.102,
+    "fcf_yield": 0.0758,
+    "mom_12_1": 0.373,
+    "mom_6": 0.2443,
+    "net_debt_ebitda": 1.9017,
+    "op_margin": 0.2317,
+    "roa": 0.1598,
+    "roe": 1.3185
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Pandora A/S",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 83.8,
+    "quality": 78.6,
+    "value": 65.9
+   },
+   "price": 934.0,
+   "price_date": "2026-12-30",
+   "rank": 6,
+   "region": "Europe",
+   "score": 75.4,
+   "sector": "Consumer Cyclical",
+   "ticker": "PNDORA.CO"
+  },
+  {
+   "country": "United Kingdom",
+   "currency": "GBp",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Gold",
+   "mcap_gbp": 8539129344,
+   "metrics": {
+    "cash_conv": 1.9319,
+    "earn_yield": 0.0816,
+    "ebitda_ev": 0.2733,
+    "fcf_yield": 0.1576,
+    "mom_12_1": -0.1112,
+    "mom_6": -0.0408,
+    "net_debt_ebitda": -0.0443,
+    "op_margin": 0.4245,
+    "roa": 0.2246,
+    "roe": 0.3089
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Endeavour Mining plc",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 33.9,
+    "quality": 89.8,
+    "value": 88.1
+   },
+   "price": 3552.0,
+   "price_date": "2026-12-31",
+   "rank": 7,
+   "region": "UK",
+   "score": 75.2,
+   "sector": "Basic Materials",
+   "ticker": "EDV.L"
+  },
+  {
+   "country": "China",
+   "currency": "HKD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Packaged Foods",
+   "mcap_gbp": 7964521050,
+   "metrics": {
+    "cash_conv": 1.2604,
+    "earn_yield": 0.0685,
+    "ebitda_ev": 0.1509,
+    "fcf_yield": 0.0863,
+    "mom_12_1": 0.2066,
+    "mom_6": 0.4366,
+    "net_debt_ebitda": -0.2316,
+    "op_margin": 0.0842,
+    "roa": 0.0722,
+    "roe": 0.333
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Tingyi (Cayman Islands) Holding Corp.",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 76.1,
+    "quality": 61.1,
+    "value": 90.2
+   },
+   "price": 14.050000190734863,
+   "price_date": "2026-12-31",
+   "rank": 8,
+   "region": "Asia-Pacific",
+   "score": 75.0,
+   "sector": "Consumer Defensive",
+   "ticker": "0322.HK"
+  },
+  {
+   "country": "United States",
+   "currency": "USD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Semiconductors",
+   "mcap_gbp": 605377217994,
+   "metrics": {
+    "cash_conv": 0.3728,
+    "earn_yield": 0.1651,
+    "ebitda_ev": 0.2231,
+    "fcf_yield": 0.0616,
+    "mom_12_1": 1.421,
+    "mom_6": -0.4106,
+    "net_debt_ebitda": -0.4502,
+    "op_margin": 0.797,
+    "roa": 0.5194,
+    "roe": 1.0448
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Micron Technology, Inc.",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 57.7,
+    "quality": 69.4,
+    "value": 92.7
+   },
+   "price": 680.030029296875,
+   "price_date": "2026-12-31",
+   "rank": 9,
+   "region": "US",
+   "score": 74.6,
+   "sector": "Technology",
+   "ticker": "MU"
+  },
+  {
+   "country": "United States",
+   "currency": "USD",
+   "flags": [],
+   "fundamentals_date": "2027-01-01",
+   "industry": "Gold",
+   "mcap_gbp": 86689219069,
+   "metrics": {
+    "cash_conv": 0.9907,
+    "earn_yield": 0.0839,
+    "ebitda_ev": 0.1648,
+    "fcf_yield": 0.0831,
+    "mom_12_1": 0.0668,
+    "mom_6": 0.1397,
+    "net_debt_ebitda": -0.1841,
+    "op_margin": 0.5556,
+    "roa": 0.1637,
+    "roe": 0.2726
+   },
+   "move": {
+    "days_in_top10": null,
+    "delta": null,
+    "first_seen": null,
+    "previous_rank": null,
+    "status": "first"
+   },
+   "name": "Newmont Corporation",
+   "peer_group": "sector",
+   "pillars": {
+    "momentum": 65.2,
+    "quality": 81.5,
+    "value": 71.0
+   },
+   "price": 105.94999694824219,
+   "price_date": "2026-12-31",
+   "rank": 10,
+   "region": "US",
+   "score": 73.8,
+   "sector": "Basic Materials",
+   "ticker": "NEM"
+  }
+ ]
+}
