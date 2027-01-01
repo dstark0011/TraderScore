@@ -1,11 +1,11 @@
 {
- "attempted_at": "2027-01-01T15:16:28Z",
+ "attempted_at": "2027-01-01T15:32:19Z",
  "fundamentals": {
   "failed": 0,
   "median_age_days": 0,
   "oldest_used": "2027-01-01",
   "rate_limited": false,
-  "refreshed": 506
+  "refreshed": 0
  },
  "fx_date": "2026-12-31",
  "indices": {
