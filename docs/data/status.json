@@ -1,11 +1,11 @@
 {
- "attempted_at": "2027-01-01T13:55:04Z",
+ "attempted_at": "2027-01-01T15:16:28Z",
  "fundamentals": {
   "failed": 0,
   "median_age_days": 0,
   "oldest_used": "2027-01-01",
   "rate_limited": false,
-  "refreshed": 900
+  "refreshed": 506
  },
  "fx_date": "2026-12-31",
  "indices": {
@@ -55,27 +55,28 @@
  "ok": true,
  "schema": 1,
  "universe": {
-  "coverage": 0.63,
-  "excluded": 499,
-  "scored": 513,
+  "coverage": 1.0,
+  "excluded": 510,
+  "scored": 812,
   "total": 1866,
-  "with_fundamentals": 861,
-  "with_prices": 1365
+  "with_fundamentals": 1356,
+  "with_prices": 1355
  },
  "unscored": {
-  "duplicate_listing": 3,
-  "high_debt": 107,
+  "duplicate_listing": 6,
+  "high_debt": 168,
   "insufficient_data": 1,
-  "negative_ebitda": 10,
-  "negative_fcf": 122,
+  "negative_ebitda": 13,
+  "negative_fcf": 194,
   "no_currency": 1,
-  "no_fcf": 25,
-  "no_fundamentals": 506,
-  "no_market_cap": 17,
-  "no_sector": 2,
-  "one_off_income": 16,
-  "small_cap": 41,
-  "stale_price": 1,
+  "no_ebitda": 1,
+  "no_fcf": 39,
+  "no_market_cap": 18,
+  "no_sector": 3,
+  "one_off_income": 26,
+  "price_glitch": 2,
+  "small_cap": 67,
+  "stale_price": 3,
   "suspect_data": 2
  }
 }
