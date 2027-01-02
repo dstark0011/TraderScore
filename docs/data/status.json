@@ -1,8 +1,8 @@
 {
- "attempted_at": "2027-01-01T15:32:19Z",
+ "attempted_at": "2027-01-02T12:36:20Z",
  "fundamentals": {
   "failed": 0,
-  "median_age_days": 0,
+  "median_age_days": 1,
   "oldest_used": "2027-01-01",
   "rate_limited": false,
   "refreshed": 0
@@ -11,46 +11,46 @@
  "indices": {
   "asx200": {
    "count": 200,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "ftse100": {
    "count": 100,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "ftse250": {
    "count": 250,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "hsi": {
    "count": 85,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "nikkei225": {
    "count": 225,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "sp500": {
    "count": 503,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "sti": {
    "count": 30,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   },
   "stoxx600": {
    "count": 600,
-   "date": "2027-01-01",
+   "date": "2027-01-02",
    "source": "live"
   }
  },
- "last_published": "2027-01-01",
+ "last_published": "2027-01-02",
  "message": null,
  "ok": true,
  "schema": 1,

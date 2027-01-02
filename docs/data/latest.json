@@ -1,10 +1,10 @@
 {
- "generated_at": "2027-01-01T15:32:19Z",
+ "generated_at": "2027-01-02T12:36:20Z",
  "left": [],
  "model_version": "1.0",
- "previous_run": null,
+ "previous_run": "2027-01-01",
  "provisional": false,
- "run_date": "2027-01-01",
+ "run_date": "2027-01-02",
  "schema": 1,
  "scored": 812,
  "top": [
@@ -28,11 +28,11 @@
     "roe": 0.457
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 1,
+    "status": "same"
    },
    "name": "West African Resources Limited",
    "peer_group": "sector",
@@ -69,11 +69,11 @@
     "roe": 0.2757
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 2,
+    "status": "same"
    },
    "name": "Equinor ASA",
    "peer_group": "sector",
@@ -110,11 +110,11 @@
     "roe": 0.3332
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 3,
+    "status": "same"
    },
    "name": "APA Corporation",
    "peer_group": "sector",
@@ -151,11 +151,11 @@
     "roe": 0.313
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 4,
+    "status": "same"
    },
    "name": "Alkane Resources Ltd",
    "peer_group": "sector",
@@ -192,11 +192,11 @@
     "roe": 0.4086
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 5,
+    "status": "same"
    },
    "name": "Imperial Brands PLC",
    "peer_group": "sector",
@@ -233,11 +233,11 @@
     "roe": 1.4371
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 6,
+    "status": "same"
    },
    "name": "Kioxia Holdings Corporation",
    "peer_group": "sector",
@@ -274,11 +274,11 @@
     "roe": 0.3453
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 7,
+    "status": "same"
    },
    "name": "Resolute Mining Limited",
    "peer_group": "sector",
@@ -315,11 +315,11 @@
     "roe": 0.3767
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 8,
+    "status": "same"
    },
    "name": "Regis Resources Limited",
    "peer_group": "sector",
@@ -356,11 +356,11 @@
     "roe": 0.114
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 9,
+    "status": "same"
    },
    "name": "Teleperformance SE",
    "peer_group": "sector",
@@ -397,11 +397,11 @@
     "roe": 1.4117
    },
    "move": {
-    "days_in_top10": null,
-    "delta": null,
-    "first_seen": null,
-    "previous_rank": null,
-    "status": "first"
+    "days_in_top10": 2,
+    "delta": 0,
+    "first_seen": "2027-01-01",
+    "previous_rank": 10,
+    "status": "same"
    },
    "name": "Sandisk Corporation",
    "peer_group": "sector",
